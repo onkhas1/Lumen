@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Lumen — Light your own star.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:      oklch(7%  0.025 245);
+  --surface: oklch(12% 0.025 245);
+  --raised:  oklch(16% 0.025 245);
+  --border:  oklch(24% 0.030 245);
+  --muted:   oklch(52% 0.020 245);
+  --text:    oklch(88% 0.012 245);
+  --bright:  oklch(96% 0.008 245);
+  --accent:  oklch(72% 0.090 220);
+  --accent2: oklch(60% 0.090 220);
+  --ff-head: 'Cormorant Garamond', 'Georgia', serif;
+  --ff-body: 'Inter', 'system-ui', sans-serif;
+  --r-sm:  6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --shadow: 0 2px 16px oklch(0% 0 0 / 0.5);
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--ff-body);font-size:14px;font-weight:400;line-height:1.5}
+
+/* ── CANVAS ─────────────────────────────────────────────────── */
+#sky{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#sky:active{cursor:grabbing}
+
+/* ── HEADER ─────────────────────────────────────────────────── */
+header{position:fixed;top:0;left:50%;transform:translateX(-50%);text-align:center;padding:20px 32px 0;pointer-events:none;z-index:10}
+.logo{font-family:var(--ff-head);font-weight:300;font-size:clamp(46px,8vw,96px);letter-spacing:0.24em;padding-left:0.24em;color:oklch(98% 0.01 230);line-height:1;text-shadow:0 0 14px oklch(85% 0.10 220 / 0.65),0 0 46px oklch(70% 0.14 235 / 0.45),0 0 90px oklch(60% 0.15 250 / 0.30)}
+.logo span{display:inline-block;animation:ignite 1.4s ease-out both;animation-delay:calc(var(--i) * 0.16s)}
+@keyframes ignite{from{opacity:0.05;filter:blur(8px)}to{opacity:1;filter:blur(0)}}
+@media (prefers-reduced-motion:reduce){.logo span{animation:none}}
+.slogan{font-family:var(--ff-head);font-style:italic;font-weight:400;font-size:clamp(14px,1.8vw,20px);color:oklch(72% 0.04 235);letter-spacing:0.16em;margin-top:10px}
+
+/* ── DEMO BADGE ─────────────────────────────────────────────── */
+.demo-badge{position:fixed;top:16px;right:16px;z-index:20;padding:4px 12px;border:1px solid var(--border);border-radius:var(--r-sm);font-size:11px;font-weight:500;color:var(--muted);background:var(--surface);letter-spacing:0.06em;text-transform:uppercase}
+
+/* ── ZOOM CONTROLS ──────────────────────────────────────────── */
+.zoom-controls{position:fixed;top:50%;transform:translateY(-50%);left:16px;z-index:10;display:flex;flex-direction:column;gap:4px}
+.zoom-controls button{width:36px;height:36px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:18px;line-height:1;cursor:pointer;transition:background 0.15s,color 0.15s;display:flex;align-items:center;justify-content:center}
+.zoom-controls button:hover{background:var(--raised);color:var(--bright)}
+.zoom-controls button:active{background:var(--border)}
+#zoomHome{font-size:14px}
+
+/* ── LEFT PANEL ─────────────────────────────────────────────── */
+.left-panel{position:fixed;bottom:16px;left:16px;z-index:10;width:220px;pointer-events:none}
+.counter{font-size:12px;color:var(--muted);letter-spacing:0.04em;margin-bottom:8px}
+.counter span{color:var(--accent);font-weight:500}
+.feed-label{font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--border);margin-bottom:4px}
+.feed{list-style:none;display:flex;flex-direction:column;gap:3px;max-height:100px;overflow:hidden}
+.feed li{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:feedIn 0.4s ease both}
+.feed li.highlight{color:var(--accent)}
+@keyframes feedIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── PURCHASE PANEL ─────────────────────────────────────────── */
+.purchase-panel{position:fixed;bottom:24px;right:20px;z-index:10;width:240px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px 20px 20px;box-shadow:var(--shadow)}
+.purchase-title{font-family:var(--ff-head);font-weight:400;font-size:17px;letter-spacing:0.04em;color:var(--bright);margin-bottom:14px}
+.input-wrap{position:relative;display:flex;align-items:center}
+.input-wrap input{width:100%;padding:9px 36px 9px 12px;background:var(--raised);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--bright);font-family:var(--ff-body);font-size:14px;outline:none;transition:border-color 0.15s;-moz-appearance:textfield}
+.input-wrap input::-webkit-outer-spin-button,.input-wrap input::-webkit-inner-spin-button{-webkit-appearance:none}
+.input-wrap input:focus{border-color:var(--accent2)}
+.input-wrap input.err{border-color:oklch(60% 0.18 25)}
+.currency{position:absolute;right:11px;color:var(--muted);font-size:14px;pointer-events:none}
+.error-msg{font-size:11px;color:oklch(62% 0.18 25);min-height:16px;margin-top:4px}
+.preview-row{display:flex;align-items:center;gap:12px;margin:12px 0}
+#previewCanvas{border-radius:50%;background:transparent;flex-shrink:0}
+.preview-meta{flex:1;font-size:12px;color:var(--muted);line-height:1.6}
+.preview-meta strong{display:block;font-size:13px;color:var(--text);font-weight:400}
+.buy-btn{width:100%;padding:11px;background:var(--accent2);border:none;border-radius:var(--r-sm);color:oklch(97% 0.01 245);font-family:var(--ff-body);font-size:14px;font-weight:500;letter-spacing:0.04em;cursor:pointer;transition:background 0.15s,transform 0.1s}
+.buy-btn:hover{background:var(--accent)}
+.buy-btn:active{transform:scale(0.98)}
+.buy-btn:disabled{opacity:0.4;cursor:not-allowed}
+
+/* ── MODAL ──────────────────────────────────────────────────── */
+.modal-overlay{position:fixed;inset:0;z-index:100;background:oklch(0% 0 0 / 0.7);display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:32px 32px 28px;max-width:360px;width:90%;box-shadow:var(--shadow);animation:modalIn 0.25s ease}
+@keyframes modalIn{from{opacity:0;transform:translateY(12px) scale(0.97)}to{opacity:1;transform:none}}
+.modal-demo-tag{display:inline-block;padding:3px 10px;background:var(--raised);border:1px solid var(--border);border-radius:var(--r-sm);font-size:11px;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:16px}
+.modal h2{font-family:var(--ff-head);font-weight:400;font-size:22px;color:var(--bright);margin-bottom:8px}
+.modal p{color:var(--muted);font-size:14px;margin-bottom:24px;line-height:1.6}
+.modal-btns{display:flex;gap:10px}
+.modal-btns button{flex:1;padding:11px;border-radius:var(--r-sm);font-family:var(--ff-body);font-size:14px;font-weight:500;cursor:pointer;transition:background 0.15s}
+#confirmBtn{background:var(--accent2);border:none;color:oklch(97% 0.01 245)}
+#confirmBtn:hover{background:var(--accent)}
+#cancelBtn{background:transparent;border:1px solid var(--border);color:var(--text)}
+#cancelBtn:hover{background:var(--raised)}
+
+/* ── TOAST ──────────────────────────────────────────────────── */
+.toast{position:fixed;top:88px;left:50%;transform:translateX(-50%);z-index:50;padding:10px 24px;background:var(--surface);border:1px solid var(--accent2);border-radius:var(--r-md);font-family:var(--ff-head);font-size:16px;color:var(--accent);letter-spacing:0.04em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.3s}
+.toast.show{opacity:1}
+
+/* ── TOOLTIP ────────────────────────────────────────────────── */
+.tooltip{position:fixed;z-index:30;padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);font-size:12px;color:var(--text);pointer-events:none;opacity:0;transition:opacity 0.15s;line-height:1.5;white-space:nowrap;box-shadow:var(--shadow)}
+.tooltip.show{opacity:1}
+
+/* ── FAQ TOGGLE ─────────────────────────────────────────────── */
+.faq-toggle{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:11;padding:7px 24px 9px;background:var(--surface);border:1px solid var(--border);border-top:none;border-radius:var(--r-md) var(--r-md) 0 0;font-family:var(--ff-body);font-size:12px;color:var(--muted);cursor:pointer;transition:color 0.15s,background 0.15s;letter-spacing:0.04em}
+.faq-toggle:hover{color:var(--text);background:var(--raised)}
+
+/* ── FAQ PANEL ──────────────────────────────────────────────── */
+.faq-panel{position:fixed;bottom:0;left:0;right:0;z-index:12;transform:translateY(100%);transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);background:var(--surface);border-top:1px solid var(--border);max-height:70vh;overflow-y:auto}
+.faq-panel.open{transform:translateY(0)}
+.faq-panel-inner{max-width:680px;margin:0 auto;padding:32px 24px 48px}
+.faq-close{float:right;background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;margin-top:-4px}
+.faq-title{font-family:var(--ff-head);font-size:22px;font-weight:400;color:var(--bright);margin-bottom:24px}
+details{border-bottom:1px solid var(--border);padding:14px 0}
+details:last-of-type{border-bottom:none}
+summary{font-size:14px;font-weight:500;color:var(--text);cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::after{content:'↓';font-size:12px;color:var(--muted);transition:transform 0.2s}
+details[open] summary::after{transform:rotate(180deg)}
+summary::-webkit-details-marker{display:none}
+details p{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.7}
+.faq-footer{margin-top:32px;padding-top:20px;border-top:1px solid var(--border);display:flex;align-items:center;gap:16px}
+.footer-logo{font-family:var(--ff-head);font-size:20px;font-weight:300;letter-spacing:0.1em;color:var(--bright)}
+.footer-slogan{font-family:var(--ff-head);font-style:italic;font-size:13px;color:var(--muted);flex:1}
+.footer-copy{font-size:12px;color:var(--border)}
+
+/* ── RESPONSIVE ─────────────────────────────────────────────── */
+@media(max-width:600px){
+  header{padding:14px 20px 0}
+  .purchase-panel{left:12px;right:12px;bottom:44px;width:auto;padding:14px 16px 16px}
+  .purchase-title{margin-bottom:10px;font-size:16px}
+  .preview-row{margin:8px 0}
+  .left-panel{top:80px;left:12px;bottom:auto;width:auto;max-width:56vw}
+  .feed{max-height:78px}
+  .zoom-controls{top:96px;right:12px;left:auto;bottom:auto;transform:none}
+  .demo-badge{top:12px;right:12px;font-size:10px;padding:3px 9px}
+  .faq-toggle{padding:6px 20px 8px;border-radius:var(--r-md) var(--r-md) 0 0}
+}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="demo-badge">Демо-режим</div>
+
+<header>
+  <h1 class="logo" aria-label="Lumen"><span style="--i:0">L</span><span style="--i:1">u</span><span style="--i:2">m</span><span style="--i:3">e</span><span style="--i:4">n</span></h1>
+  <p class="slogan">Light your own star.</p>
+</header>
+
+<div class="zoom-controls">
+  <button id="zoomIn" aria-label="Приблизить">+</button>
+  <button id="zoomOut" aria-label="Отдалить">−</button>
+  <button id="zoomHome" aria-label="Домой" title="Домой">⌂</button>
+</div>
+
+<div class="left-panel">
+  <div class="counter">Звёзд на небе: <span id="starCount">0</span></div>
+  <div class="feed-label">Последние действия</div>
+  <ul class="feed" id="feed"></ul>
+</div>
+
+<div class="purchase-panel">
+  <div class="purchase-title">Звезда · цена любая</div>
+  <div class="input-wrap">
+    <input type="number" id="amountInput" placeholder="Сумма" min="10" max="1000000" step="1" autocomplete="off">
+    <span class="currency">₽</span>
+  </div>
+  <div class="error-msg" id="errorMsg"></div>
+  <div class="preview-row">
+    <canvas id="previewCanvas" width="64" height="64"></canvas>
+    <div class="preview-meta"><span id="previewClass">Введите сумму</span></div>
+  </div>
+  <button class="buy-btn" id="buyBtn">Купить</button>
+</div>
+
+<div class="modal-overlay" id="paymentModal">
+  <div class="modal">
+    <span class="modal-demo-tag">Демо-режим</span>
+    <h2>Здесь будет форма оплаты</h2>
+    <p id="modalText">Загрузка…</p>
+    <div class="modal-btns">
+      <button id="confirmBtn">Продолжить (демо)</button>
+      <button id="cancelBtn">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="tooltip" id="tooltip"></div>
+
+<button class="faq-toggle" id="faqToggle">↓ О проекте</button>
+<div class="faq-panel" id="faqPanel">
+  <div class="faq-panel-inner">
+    <button class="faq-close" id="faqClose">×</button>
+    <div class="faq-title">Часто задаваемые вопросы</div>
+    <details>
+      <summary>Что я покупаю?</summary>
+      <p>Вы зажигаете собственную звезду на нашем ночном небе. Это символическое приобретение — уникальная точка с вашим номером и классом, которая остаётся на карте навсегда. Звёзды близких людей соединяются в созвездия.</p>
+    </details>
+    <details>
+      <summary>Сколько стоит звезда?</summary>
+      <p>Вы сами выбираете сумму — от 10 до 1&nbsp;000&nbsp;000&nbsp;₽. Чем больше сумма, тем ярче и сложнее визуально ваша звезда: от тусклой точки до двойной вращающейся звезды со свечением.</p>
+    </details>
+    <details>
+      <summary>Почему звёзды разного цвета?</summary>
+      <p>Класс звезды зависит от суммы. Внутри каждого класса сумма служит «семенем»: из неё берутся мелкие отличия — оттенок, длина лучей, скорость мерцания. Поэтому две звезды за 1378 и 1390&nbsp;₽ выглядят по-разному.</p>
+    </details>
+    <div class="faq-footer">
+      <span class="footer-logo">Lumen</span>
+      <span class="footer-slogan">Light your own star.</span>
+      <span class="footer-copy">© 2026</span>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════
+   КОНСТАНТЫ
+   ══════════════════════════════════════════════════════════════ */
+const WORLD_W = 4000, WORLD_H = 3000;
+const MIN_ZOOM = 0.35, MAX_ZOOM = 3.5;
+const LINK_DIST = 150, LINK_MAX = 2;
+const SPAWN_CLUSTER_PROB = 0.6, SPAWN_CLUSTER_RADIUS = 120;
+const CONSTELLATION_NAMES = ['Маяка','Лисы','Фонаря','Кота','Якоря','Ключа','Корабля','Совы','Волны','Моста'];
+const STORAGE_KEY = 'lumen_sky_v1';
+
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ══════════════════════════════════════════════════════════════
+   RNG: seed = сумма
+   ══════════════════════════════════════════════════════════════ */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* Класс по сумме */
+function getClass(amount){
+  if(amount < 1000)  return {id:0, label:'Тусклая',      hue:12,  sat:78, light:56, rays:0,  halo:false, pulse:false, ring:false, double:false};
+  if(amount < 2500)  return {id:1, label:'Жёлтая',       hue:46,  sat:82, light:68, rays:4,  halo:false, pulse:false, ring:false, double:false};
+  if(amount < 5000)  return {id:2, label:'Белая',        hue:220, sat:10, light:94, rays:6,  halo:true,  pulse:false, ring:false, double:false};
+  if(amount < 10000) return {id:3, label:'Бело-голубая', hue:205, sat:45, light:86, rays:8,  halo:true,  pulse:true,  ring:false, double:false};
+  if(amount < 15000) return {id:4, label:'Голубая',      hue:198, sat:72, light:74, rays:8,  halo:true,  pulse:true,  ring:true,  double:false};
+  return               {id:5, label:'Двойная',           hue:190, sat:84, light:78, rays:10, halo:true,  pulse:true,  ring:false, double:true};
+}
+
+/* Параметры внешнего вида из суммы */
+function starParams(amount){
+  const cls = getClass(amount);
+  const rng = mulberry32(amount * 2654435761 % 2147483647);
+  const hueShift = (rng() * 2 - 1) * 15;
+  const hue = (cls.hue + hueShift + 360) % 360;
+  const rayLen = 0.8 + rng() * 0.6;
+  const twinkleSpeed = 0.6 + rng() * 1.4;
+  const rotation = rng() * Math.PI * 2;
+  const baseSize = 2.8 + Math.log10(Math.max(amount,10) / 10) * 1.8;
+  const rotSpeed = (rng() * 0.4 + 0.15) * (rng() < 0.5 ? 1 : -1);
+  return {cls, hue, rayLen, twinkleSpeed, rotation, baseSize, rotSpeed};
+}
+
+/* ══════════════════════════════════════════════════════════════
+   СОСТОЯНИЕ
+   ══════════════════════════════════════════════════════════════ */
+let stars = [];            // {id, x, y, amount, born, flash}
+let constellations = [];   // {id, name, members:[ids]}
+let links = [];            // [{a,b}]
+let nextId = 1;
+let feedItems = [];
+let linkFlashUntil = 0;
+
+/* ══════════════════════════════════════════════════════════════
+   ХРАНИЛИЩЕ
+   ══════════════════════════════════════════════════════════════ */
+function save(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({stars, constellations, nextId}));
+  }catch(e){/* quota */}
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    const d = JSON.parse(raw);
+    if(!d || !Array.isArray(d.stars) || d.stars.length === 0) return false;
+    stars = d.stars.map(s => ({id:s.id, x:s.x, y:s.y, amount:s.amount, born:0}));
+    constellations = d.constellations || [];
+    nextId = d.nextId || (Math.max(...stars.map(s=>s.id)) + 1);
+    return true;
+  }catch(e){return false;}
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ГЕНЕРАЦИЯ СВЯЗЕЙ И СОЗВЕЗДИЙ
+   ══════════════════════════════════════════════════════════════ */
+function rebuildLinks(){
+  links = [];
+  const deg = {};
+  const indices = stars.map((_,i)=>i);
+  const pairs = [];
+  for(let i=0;i<stars.length;i++){
+    for(let j=i+1;j<stars.length;j++){
+      const dx = stars[i].x - stars[j].x, dy = stars[i].y - stars[j].y;
+      const dist = Math.hypot(dx,dy);
+      if(dist < LINK_DIST) pairs.push({i,j,dist});
+    }
+  }
+  pairs.sort((a,b)=>a.dist-b.dist);
+  for(const p of pairs){
+    if((deg[p.i]||0) >= LINK_MAX) continue;
+    if((deg[p.j]||0) >= LINK_MAX) continue;
+    deg[p.i] = (deg[p.i]||0)+1;
+    deg[p.j] = (deg[p.j]||0)+1;
+    links.push({a:p.i, b:p.j});
+  }
+}
+
+let seeding = true;
+
+function detectConstellations(){
+  // Union-Find по индексам звёзд (связи — links)
+  const parent = stars.map((_,i)=>i);
+  function find(x){ while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];} return x; }
+  function union(a,b){ a=find(a); b=find(b); if(a!==b) parent[b]=a; }
+  for(const l of links) union(l.a, l.b);
+
+  const groups = {};
+  for(let i=0;i<stars.length;i++){
+    const r = find(i);
+    if(!groups[r]) groups[r] = [];
+    groups[r].push(i);
+  }
+
+  // Группы-кандидаты (3+ звезды)
+  const candidates = [];
+  for(const root in groups){
+    const members = groups[root];
+    if(members.length < 3) continue;
+    candidates.push(members.map(i=>stars[i].id).sort((a,b)=>a-b));
+  }
+
+  // Сопоставляем с прежними созвездиями по максимальному пересечению
+  const taken = new Set();
+  const matched = new Map(); // index кандидата -> старое созвездие
+  candidates.forEach((ids, ci)=>{
+    let best = null, bestScore = 0;
+    for(const c of constellations){
+      if(taken.has(c.id)) continue;
+      const score = c.members.filter(m => ids.includes(m)).length;
+      if(score > bestScore){ bestScore = score; best = c; }
+    }
+    if(best && bestScore >= 2){ taken.add(best.id); matched.set(ci, best); }
+  });
+
+  const usedNames = new Set();
+  matched.forEach(c => usedNames.add(c.name));
+
+  const result = [];
+  const fresh = [];
+  candidates.forEach((ids, ci)=>{
+    if(matched.has(ci)){
+      const c = matched.get(ci);
+      c.members = ids;
+      result.push(c);
+    }else{
+      fresh.push(ids);
+    }
+  });
+
+  for(const ids of fresh){
+    let name = CONSTELLATION_NAMES.find(n => !usedNames.has(n));
+    if(!name) name = 'Звёздного пути ' + (result.length + 1);
+    usedNames.add(name);
+    const c = {id:'c'+Date.now()+Math.random().toString(36).slice(2,6), name, members:ids};
+    result.push(c);
+    if(!seeding){
+      pushFeed(`Сформировалось созвездие ${name}`, true);
+      linkFlashUntil = performance.now() + 1800;
+    }
+  }
+
+  constellations = result;
+  return constellations;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ЛЕНТА
+   ══════════════════════════════════════════════════════════════ */
+const feedEl = document.getElementById('feed');
+function pushFeed(text, highlight){
+  feedItems.unshift({text, highlight:!!highlight, t:Date.now()});
+  if(feedItems.length > 6) feedItems.pop();
+  renderFeed();
+}
+function renderFeed(){
+  feedEl.innerHTML = '';
+  feedItems.forEach(item=>{
+    const li = document.createElement('li');
+    li.textContent = item.text;
+    if(item.highlight) li.className = 'highlight';
+    feedEl.appendChild(li);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   КАМЕРА
+   ══════════════════════════════════════════════════════════════ */
+const cam = {
+  x: WORLD_W/2, y: WORLD_H/2, zoom: 0.5,
+  tx: WORLD_W/2, ty: WORLD_H/2, tzoom: 0.5
+};
+
+function screenToWorld(sx, sy){
+  const z = cam.zoom;
+  return {x: cam.x + (sx - window.innerWidth/2)/z,
+          y: cam.y + (sy - window.innerHeight/2)/z};
+}
+function worldToScreen(wx, wy){
+  const z = cam.zoom;
+  return {x: (wx - cam.x)*z + window.innerWidth/2,
+          y: (wy - cam.y)*z + window.innerHeight/2};
+}
+
+function clampCamera(){
+  const halfW = window.innerWidth/2/cam.tzoom;
+  const halfH = window.innerHeight/2/cam.tzoom;
+  cam.tx = Math.max(halfW, Math.min(WORLD_W-halfW, cam.tx));
+  cam.ty = Math.max(halfH, Math.min(WORLD_H-halfH, cam.ty));
+  if(WORLD_W < halfW*2) cam.tx = WORLD_W/2;
+  if(WORLD_H < halfH*2) cam.ty = WORLD_H/2;
+}
+
+function flyTo(wx, wy, zoom){
+  cam.tx = wx; cam.ty = wy;
+  if(zoom) cam.tzoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+  clampCamera();
+}
+
+function homeView(){
+  const z = Math.min(window.innerWidth/WORLD_W, window.innerHeight/WORLD_H) * 1.6;
+  cam.tzoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+  cam.tx = WORLD_W/2; cam.ty = WORLD_H/2;
+  clampCamera();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CANVAS
+   ══════════════════════════════════════════════════════════════ */
+const canvas = document.getElementById('sky');
+const ctx = canvas.getContext('2d');
+let dpr = window.devicePixelRatio || 1;
+let W = 0, H = 0;
+
+let bgCanvas = null;
+function buildBg(){
+  const bw = Math.max(320, Math.round(W*0.6)), bh = Math.max(240, Math.round(H*0.6));
+  bgCanvas = document.createElement('canvas');
+  bgCanvas.width = bw; bgCanvas.height = bh;
+  const c = bgCanvas.getContext('2d');
+  const base = c.createRadialGradient(bw/2, bh*0.35, 0, bw/2, bh*0.4, Math.max(bw,bh)*0.85);
+  base.addColorStop(0, '#0c1220');
+  base.addColorStop(0.55, '#070a12');
+  base.addColorStop(1, '#03050a');
+  c.fillStyle = base;
+  c.fillRect(0,0,bw,bh);
+  const colors = ['rgba(60,100,180,0.06)','rgba(80,60,140,0.05)','rgba(40,120,160,0.045)'];
+  for(let i=0;i<3;i++){
+    const cx = bw*(0.28+0.4*i) + Math.sin(i*2.1)*bw*0.06;
+    const cy = bh*(0.5+0.18*Math.sin(i*1.7));
+    const rg = c.createRadialGradient(cx,cy,0,cx,cy,Math.min(bw,bh)*0.75);
+    rg.addColorStop(0, colors[i]);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = rg;
+    c.fillRect(0,0,bw,bh);
+  }
+}
+
+function resize(){
+  dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W*dpr; canvas.height = H*dpr;
+  canvas.style.width = W+'px'; canvas.style.height = H+'px';
+  buildBg();
+}
+window.addEventListener('resize', ()=>{ resize(); clampCamera(); });
+
+/* Звёзды-пыль (декор) */
+let dust = [];
+function makeDust(){
+  dust = [];
+  const rng = mulberry32(999);
+  for(let i=0;i<260;i++){
+    dust.push({x:rng()*WORLD_W, y:rng()*WORLD_H, r:0.3+rng()*0.9, a:0.10+rng()*0.35, ph:rng()*Math.PI*2, sp:0.3+rng()*0.8});
+  }
+}
+makeDust();
+
+/* Рисование одной звезды в экранных координатах */
+function drawStar(c, sx, sy, params, time, scale, flashAmt){
+  const p = params;
+  const cls = p.cls;
+  const sz = p.baseSize * scale * (1 + flashAmt*2);
+  const tw = REDUCED ? 1 : 0.92 + 0.08*Math.sin(time * p.twinkleSpeed + p.rotation);
+  const alpha = tw * (1 + flashAmt);
+
+  const light = cls.light;
+  const sat = cls.sat;
+  const glowCol = `hsla(${p.hue}, ${sat}%, ${light}%,`;
+
+  c.save();
+  c.translate(sx, sy);
+  c.globalCompositeOperation = 'lighter'; // свечения складываются и дают больше света
+
+  // Ореол
+  if(cls.halo){
+    const gr = c.createRadialGradient(0,0,0,0,0,sz*5.5);
+    gr.addColorStop(0, glowCol + (0.46*alpha) + ')');
+    gr.addColorStop(0.4, glowCol + (0.18*alpha) + ')');
+    gr.addColorStop(1, glowCol + '0)');
+    c.fillStyle = gr;
+    c.beginPath(); c.arc(0,0,sz*5.5,0,Math.PI*2); c.fill();
+  }
+
+  // Пульсация
+  let coreScale = 1;
+  if(cls.pulse && !REDUCED) coreScale = 1 + 0.12*Math.sin(time*1.8 + p.rotation);
+
+  // Лучи
+  if(cls.rays > 0){
+    const rot = p.rotation + (REDUCED ? 0 : time * p.rotSpeed * 0.3);
+    const len = sz * (2 + cls.rays*0.15) * p.rayLen * coreScale;
+    c.strokeStyle = glowCol + (0.9*alpha) + ')';
+    c.lineWidth = Math.max(0.5, sz*0.14);
+    c.lineCap = 'round';
+    for(let i=0;i<cls.rays;i++){
+      const a = rot + (Math.PI*2/cls.rays)*i;
+      const ladder = i % 2 === 0 ? 1 : 0.55;
+      c.beginPath();
+      c.moveTo(Math.cos(a)*sz*0.9, Math.sin(a)*sz*0.9);
+      c.lineTo(Math.cos(a)*len*ladder, Math.sin(a)*len*ladder);
+      c.stroke();
+    }
+  }
+
+  // Кольцо
+  if(cls.ring){
+    const rr = sz * 4.2 * (1 + 0.06*Math.sin(time*1.3 + p.rotation));
+    c.strokeStyle = glowCol + (0.65*alpha) + ')';
+    c.lineWidth = Math.max(0.6, sz*0.12);
+    c.beginPath();
+    c.ellipse(0,0,rr,rr*0.55, p.rotation*0.5 + (REDUCED?0:time*0.08), 0, Math.PI*2);
+    c.stroke();
+  }
+
+  // Основное тело (для двойной — два тела)
+  function body(ox, oy, rad, a){
+    const g = c.createRadialGradient(ox,oy,0,ox,oy,rad);
+    g.addColorStop(0, `hsla(${p.hue}, ${sat}%, 98%, ${a})`);
+    g.addColorStop(0.5, `hsla(${p.hue}, ${sat}%, ${light}%, ${a*0.9})`);
+    g.addColorStop(1, glowCol + '0)');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(ox,oy,rad,0,Math.PI*2); c.fill();
+  }
+
+  if(cls.double){
+    const sep = sz * 1.9;
+    const ang = p.rotation + (REDUCED ? 0 : time * p.rotSpeed);
+    const ox = Math.cos(ang)*sep, oy = Math.sin(ang)*sep*0.6;
+    // свечение
+    const gr = c.createRadialGradient(0,0,0,0,0,sz*7);
+    gr.addColorStop(0, glowCol + (0.4*alpha) + ')');
+    gr.addColorStop(1, glowCol + '0)');
+    c.fillStyle = gr;
+    c.beginPath(); c.arc(0,0,sz*7,0,Math.PI*2); c.fill();
+    body(-ox,-oy, sz*coreScale*1.1, alpha);
+    body( ox, oy, sz*coreScale*0.8, alpha*0.9);
+  }else{
+    body(0,0, sz*coreScale, alpha);
+  }
+
+  c.restore();
+}
+
+/* Мировые линии созвездий */
+function drawLinks(time){
+  const flashing = linkFlashUntil > performance.now();
+  for(const l of links){
+    const a = stars[l.a], b = stars[l.b];
+    if(!a || !b) continue;
+    const sa = worldToScreen(a.x,a.y), sb = worldToScreen(b.x,b.y);
+    const grd = ctx.createLinearGradient(sa.x,sa.y,sb.x,sb.y);
+    const baseA = flashing ? 0.3 + 0.55*Math.abs(Math.sin(time*6)) : 0.2;
+    grd.addColorStop(0, `rgba(150,200,255,${baseA})`);
+    grd.addColorStop(0.5, `rgba(190,225,255,${baseA*1.5})`);
+    grd.addColorStop(1, `rgba(150,200,255,${baseA})`);
+    ctx.strokeStyle = grd;
+    ctx.lineWidth = flashing ? 1.8 : 0.9;
+    ctx.beginPath(); ctx.moveTo(sa.x,sa.y); ctx.lineTo(sb.x,sb.y); ctx.stroke();
+  }
+}
+
+/* Анимационный цикл */
+let t0 = performance.now();
+let rafId = null;
+
+function frame(now){
+  const time = (now - t0)/1000;
+
+  // Сглаживание камеры
+  const k = REDUCED ? 1 : 0.12;
+  cam.x += (cam.tx - cam.x)*k;
+  cam.y += (cam.ty - cam.y)*k;
+  cam.zoom += (cam.tzoom - cam.zoom)*k;
+  if(Math.abs(cam.tx-cam.x)<0.05) cam.x = cam.tx;
+  if(Math.abs(cam.ty-cam.y)<0.05) cam.y = cam.ty;
+  if(Math.abs(cam.tzoom-cam.zoom)<0.0005) cam.zoom = cam.tzoom;
+
+  const z = cam.zoom;
+
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+
+  // Фон (заранее отрисован в offscreen-канву)
+  if(bgCanvas){
+    const dx = REDUCED ? 0 : Math.sin(time*0.05)*14;
+    const dy = REDUCED ? 0 : Math.cos(time*0.04)*10;
+    ctx.drawImage(bgCanvas, dx-20, dy-20, W+40, H+40);
+  }else{
+    ctx.fillStyle = '#05070d';
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // Пыль
+  for(const d of dust){
+    const s = worldToScreen(d.x, d.y);
+    if(s.x<-10||s.x>W+10||s.y<-10||s.y>H+10) continue;
+    const twk = REDUCED ? d.a : d.a*(0.5+0.5*Math.sin(time*d.sp + d.ph));
+    ctx.fillStyle = `rgba(200,215,240,${twk})`;
+    ctx.beginPath(); ctx.arc(s.x,s.y,d.r*Math.max(0.6,z*0.8),0,Math.PI*2); ctx.fill();
+  }
+
+  // Линии
+  drawLinks(time);
+
+  // Звёзды
+  const nowMs = performance.now();
+  for(const st of stars){
+    const s = worldToScreen(st.x, st.y);
+    const margin = 120;
+    if(s.x<-margin||s.x>W+margin||s.y<-margin||s.y>H+margin) continue;
+    const p = starParams(st.amount);
+    let flashAmt = 0;
+    if(st.born > 0 && nowMs >= st.born && nowMs - st.born < 2200){
+      flashAmt = Math.max(0, 1 - (nowMs - st.born)/2200) * 0.85;
+    }
+    const hoverScale = (hoveredStar === st && hoverActive) ? 1.5 : 1;
+    let grow = 1;
+    if(!REDUCED && st.born > 0 && nowMs >= st.born){
+      const age = nowMs - st.born;
+      if(age < 900) grow = 0.15 + 0.85*(age/900);
+    }
+    const scale = Math.max(0.55, Math.min(z, 2.2)) * hoverScale * grow;
+    drawStar(ctx, s.x, s.y, p, time, scale, flashAmt);
+  }
+
+  rafId = requestAnimationFrame(frame);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ВЗАИМОДЕЙСТВИЕ
+   ══════════════════════════════════════════════════════════════ */
+let isDragging = false, dragMoved = false;
+let lastPx = 0, lastPy = 0;
+let hoveredStar = null, hoverActive = false;
+
+function hitTest(sx, sy){
+  let best = null, bestD = Infinity;
+  for(const st of stars){
+    const s = worldToScreen(st.x, st.y);
+    const d = Math.hypot(s.x - sx, s.y - sy);
+    const hitR = Math.max(14, starParams(st.amount).baseSize * cam.zoom * 2.2);
+    if(d < hitR && d < bestD){ best = st; bestD = d; }
+  }
+  return best;
+}
+
+const tooltip = document.getElementById('tooltip');
+function showTooltip(st, sx, sy){
+  const p = starParams(st.amount);
+  const c = constellations.find(cc => cc.members.includes(st.id));
+  let txt = `Звезда №${st.id} · ${p.cls.label} · ${st.amount.toLocaleString('ru-RU')} ₽`;
+  if(c) txt += ` · созвездие ${c.name}`;
+  tooltip.textContent = txt;
+  tooltip.classList.add('show');
+  const tw = tooltip.offsetWidth;
+  let left = sx + 16, top = sy - 40;
+  if(left + tw > W - 10) left = sx - tw - 16;
+  if(top < 70) top = sy + 22;
+  tooltip.style.left = left+'px';
+  tooltip.style.top = top+'px';
+}
+function hideTooltip(){
+  tooltip.classList.remove('show');
+  hoveredStar = null;
+  hoverActive = false;
+}
+
+/* ── Указатели: drag / hover / пинч (2 пальца) ── */
+const pointers = new Map();
+let pinchStart = null;
+
+function clampZoom(z){ return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z)); }
+
+canvas.addEventListener('pointerdown', e=>{
+  if(e.pointerType === 'mouse' && e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+
+  if(pointers.size === 1){
+    isDragging = true; dragMoved = false;
+    lastPx = e.clientX; lastPy = e.clientY;
+    cam.tx = cam.x; cam.ty = cam.y; cam.tzoom = cam.zoom;
+    hideTooltip();
+  }else if(pointers.size === 2){
+    isDragging = false;
+    const [a,b] = [...pointers.values()];
+    const cx = (a.x+b.x)/2, cy = (a.y+b.y)/2;
+    pinchStart = {
+      dist: Math.max(1, Math.hypot(a.x-b.x, a.y-b.y)),
+      zoom: cam.tzoom,
+      wx: cam.tx + (cx - W/2)/cam.tzoom,
+      wy: cam.ty + (cy - H/2)/cam.tzoom
+    };
+    hideTooltip();
+  }
+});
+
+canvas.addEventListener('pointermove', e=>{
+  if(pointers.has(e.pointerId)) pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+
+  // Пинч
+  if(pointers.size >= 2 && pinchStart){
+    const [a,b] = [...pointers.values()];
+    const d = Math.max(1, Math.hypot(a.x-b.x, a.y-b.y));
+    const nz = clampZoom(pinchStart.zoom * d / pinchStart.dist);
+    const cx = (a.x+b.x)/2, cy = (a.y+b.y)/2;
+    cam.tzoom = nz; cam.zoom = nz;
+    cam.tx = pinchStart.wx - (cx - W/2)/nz;
+    cam.ty = pinchStart.wy - (cy - H/2)/nz;
+    clampCamera();
+    cam.x = cam.tx; cam.y = cam.ty;
+    return;
+  }
+
+  // Перетаскивание
+  if(isDragging && pointers.size === 1){
+    const dx = e.clientX - lastPx, dy = e.clientY - lastPy;
+    if(Math.abs(dx)+Math.abs(dy) > 2) dragMoved = true;
+    lastPx = e.clientX; lastPy = e.clientY;
+    cam.tx -= dx/cam.zoom;
+    cam.ty -= dy/cam.zoom;
+    cam.x = cam.tx; cam.y = cam.ty;
+    clampCamera();
+    cam.x = cam.tx; cam.y = cam.ty;
+    hideTooltip();
+    return;
+  }
+
+  // Наведение (только мышь / перо)
+  if(e.pointerType === 'touch') return;
+  const st = hitTest(e.clientX, e.clientY);
+  if(st){
+    hoveredStar = st; hoverActive = true;
+    showTooltip(st, e.clientX, e.clientY);
+    canvas.style.cursor = 'pointer';
+  }else{
+    hideTooltip();
+    canvas.style.cursor = 'grab';
+  }
+});
+
+function endPointer(e, allowClick){
+  if(!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if(pointers.size < 2) pinchStart = null;
+  if(pointers.size === 0){
+    const wasDragging = isDragging, moved = dragMoved;
+    isDragging = false; dragMoved = false;
+    if(allowClick && wasDragging && !moved){
+      const st = hitTest(e.clientX, e.clientY);
+      if(st){
+        flyTo(st.x, st.y, Math.max(cam.tzoom, 1.4));
+        hideTooltip();
+      }
+    }
+  }
+}
+canvas.addEventListener('pointerup', e=>endPointer(e, true));
+canvas.addEventListener('pointercancel', e=>endPointer(e, false));
+
+canvas.addEventListener('pointerleave', ()=>{
+  if(!isDragging){ hideTooltip(); canvas.style.cursor = 'grab'; }
+});
+
+/* Зум колесом — к курсору */
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const factor = Math.exp(-e.deltaY * 0.0012);
+  const oldZoom = cam.tzoom;
+  const newZoom = clampZoom(oldZoom * factor);
+  const wx = cam.tx + (e.clientX - W/2)/oldZoom;
+  const wy = cam.ty + (e.clientY - H/2)/oldZoom;
+  cam.tzoom = newZoom;
+  cam.tx = wx - (e.clientX - W/2)/newZoom;
+  cam.ty = wy - (e.clientY - H/2)/newZoom;
+  clampCamera();
+}, {passive:false});
+
+/* Кнопки зума */
+document.getElementById('zoomIn').addEventListener('click', ()=>{ cam.tzoom = Math.min(MAX_ZOOM, cam.tzoom*1.35); clampCamera(); });
+document.getElementById('zoomOut').addEventListener('click', ()=>{ cam.tzoom = Math.max(MIN_ZOOM, cam.tzoom/1.35); clampCamera(); });
+document.getElementById('zoomHome').addEventListener('click', homeView);
+
+/* ══════════════════════════════════════════════════════════════
+   ПРЕВЬЮ
+   ══════════════════════════════════════════════════════════════ */
+const previewCanvas = document.getElementById('previewCanvas');
+const pctx = previewCanvas.getContext('2d');
+const amountInput = document.getElementById('amountInput');
+const errorMsg = document.getElementById('errorMsg');
+const previewClass = document.getElementById('previewClass');
+const buyBtn = document.getElementById('buyBtn');
+
+function drawPreview(amount){
+  const dpr2 = window.devicePixelRatio || 1;
+  const size = 64;
+  previewCanvas.width = size*dpr2; previewCanvas.height = size*dpr2;
+  previewCanvas.style.width = size+'px'; previewCanvas.style.height = size+'px';
+  pctx.setTransform(dpr2,0,0,dpr2,0,0);
+  pctx.clearRect(0,0,size,size);
+  if(!amount || amount < 10){ return; }
+  const p = starParams(amount);
+  drawStar(pctx, size/2, size/2, p, performance.now()/1000, 0.9, 0);
+}
+
+let previewRaf = null;
+function previewLoop(){
+  const a = parseInt(amountInput.value, 10);
+  if(a >= 10){ drawPreview(a); previewRaf = requestAnimationFrame(previewLoop); }
+}
+
+function updatePreview(){
+  const raw = amountInput.value.trim();
+  const a = parseInt(raw, 10);
+  const valid = /^\d+$/.test(raw) && a >= 10 && a <= 1000000;
+
+  if(raw === ''){
+    errorMsg.textContent = '';
+    amountInput.classList.remove('err');
+    previewClass.textContent = 'Введите сумму';
+    drawPreview(0);
+    buyBtn.disabled = true;
+    if(previewRaf){ cancelAnimationFrame(previewRaf); previewRaf = null; }
+    return;
+  }
+  if(!valid){
+    if(!/^\d+$/.test(raw)) errorMsg.textContent = 'Только целые числа без пробелов и знаков';
+    else if(a < 10) errorMsg.textContent = 'Минимум 10 ₽';
+    else errorMsg.textContent = 'Максимум 1 000 000 ₽';
+    amountInput.classList.add('err');
+    previewClass.textContent = 'Некорректная сумма';
+    drawPreview(0);
+    buyBtn.disabled = true;
+    if(previewRaf){ cancelAnimationFrame(previewRaf); previewRaf = null; }
+    return;
+  }
+  amountInput.classList.remove('err');
+  errorMsg.textContent = '';
+  const p = starParams(a);
+  previewClass.textContent = p.cls.label;
+  buyBtn.disabled = false;
+  if(previewRaf){ cancelAnimationFrame(previewRaf); previewRaf = null; }
+  if(!REDUCED) previewLoop(); else drawPreview(a);
+}
+
+amountInput.addEventListener('input', updatePreview);
+amountInput.addEventListener('keydown', e=>{ if(e.key === 'Enter' && !buyBtn.disabled) buyBtn.click(); });
+
+/* ══════════════════════════════════════════════════════════════
+   ОПЛАТА
+   ══════════════════════════════════════════════════════════════ */
+/* здесь подключается реальная форма оплаты */
+function startPayment(amount){
+  return new Promise((resolve, reject)=>{
+    const modal = document.getElementById('paymentModal');
+    const text = document.getElementById('modalText');
+    const confirmBtn = document.getElementById('confirmBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    text.textContent = `Сумма: ${amount.toLocaleString('ru-RU')} ₽. Реальная оплата не подключена — это тестовый макет.`;
+    modal.classList.add('open');
+
+    function cleanup(){
+      modal.classList.remove('open');
+      confirmBtn.removeEventListener('click', onConfirm);
+      cancelBtn.removeEventListener('click', onCancel);
+    }
+    function onConfirm(){ cleanup(); resolve(); }
+    function onCancel(){ cleanup(); reject(new Error('cancelled')); }
+    confirmBtn.addEventListener('click', onConfirm);
+    cancelBtn.addEventListener('click', onCancel);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ДОБАВЛЕНИЕ ЗВЕЗДЫ
+   ══════════════════════════════════════════════════════════════ */
+function randomWorldPos(){
+  return {x: 300 + Math.random()*(WORLD_W-600), y: 300 + Math.random()*(WORLD_H-600)};
+}
+
+function starsWithFreeSlot(){
+  if(stars.length === 0) return [];
+  const deg = {};
+  for(const l of links){
+    deg[l.a] = (deg[l.a]||0) + 1;
+    deg[l.b] = (deg[l.b]||0) + 1;
+  }
+  const pool = [];
+  stars.forEach((s,i)=>{ if((deg[i]||0) < LINK_MAX) pool.push(s); });
+  return pool;
+}
+
+function findSpawnPos(){
+  if(stars.length > 0 && Math.random() < SPAWN_CLUSTER_PROB){
+    // предпочитаем звезду, у которой остался свободный «слот» для новой линии
+    const pool = starsWithFreeSlot();
+    const base = pool.length
+      ? pool[Math.floor(Math.random()*pool.length)]
+      : stars[Math.floor(Math.random()*stars.length)];
+    for(let attempt=0; attempt<16; attempt++){
+      const ang = Math.random()*Math.PI*2;
+      const r = SPAWN_CLUSTER_RADIUS * (0.7 + Math.random()*0.5);
+      const x = base.x + Math.cos(ang)*r;
+      const y = base.y + Math.sin(ang)*r;
+      if(x < 150 || x > WORLD_W-150 || y < 150 || y > WORLD_H-150) continue;
+      // не слишком близко к другим
+      let ok = true;
+      for(const s of stars){ if(Math.hypot(s.x-x,s.y-y) < 40){ ok = false; break; } }
+      if(ok) return {x,y};
+    }
+  }
+  // случайное с проверкой минимального расстояния
+  for(let i=0;i<60;i++){
+    const p = randomWorldPos();
+    let ok = true;
+    for(const s of stars){ if(Math.hypot(s.x-p.x,s.y-p.y) < 70){ ok = false; break; } }
+    if(ok) return p;
+  }
+  return randomWorldPos();
+}
+
+function addStar(amount, opts){
+  const pos = (opts && opts.x !== undefined) ? {x:opts.x, y:opts.y} : findSpawnPos();
+  const st = {
+    id: nextId++,
+    x: Math.round(pos.x),
+    y: Math.round(pos.y),
+    amount: Math.round(amount),
+    born: opts && opts.initial ? 0 : performance.now()
+  };
+  stars.push(st);
+  rebuildLinks();
+  detectConstellations();
+  save();
+  updateCounter();
+  return st;
+}
+
+function updateCounter(){
+  document.getElementById('starCount').textContent = stars.length;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ON PAYMENT SUCCESS
+   ══════════════════════════════════════════════════════════════ */
+function onPaymentSuccess(amount){
+  const st = addStar(amount);
+  pushFeed(`Зажглась звезда №${st.id}`);
+  flyTo(st.x, st.y, Math.max(cam.tzoom, 1.6));
+  const toast = document.getElementById('toast');
+  toast.textContent = `Ваша звезда №${st.id} зажглась`;
+  toast.classList.add('show');
+  setTimeout(()=>toast.classList.remove('show'), 3400);
+}
+
+buyBtn.addEventListener('click', async ()=>{
+  const a = parseInt(amountInput.value, 10);
+  if(!(a >= 10 && a <= 1000000)) return;
+  buyBtn.disabled = true;
+  try{
+    await startPayment(a);          // ← здесь подключается реальная форма оплаты
+    onPaymentSuccess(a);
+    amountInput.value = '';
+    updatePreview();
+  }catch(err){ /* отмена — сумма остаётся в поле */ }
+  finally{ updatePreview(); }
+});
+
+/* ══════════════════════════════════════════════════════════════
+   ИНИЦИАЛИЗАЦИЯ ДАННЫХ
+   ══════════════════════════════════════════════════════════════ */
+function seedInitial(){
+  // 40 звёзд, суммы 1000–20000, сгруппированы для 3–4 созвездий
+  const rng = mulberry32(20261127);
+  const clusterCenters = [
+    {x: 900,  y: 850,  n: 6},
+    {x: 2200, y: 1400, n: 5},
+    {x: 3100, y: 2200, n: 4},
+    {x: 1500, y: 2150, n: 4},
+  ];
+  const used = [];
+  function inCluster(cx, cy, n){
+    for(let i=0;i<n;i++){
+      for(let att=0; att<40; att++){
+        const ang = rng()*Math.PI*2;
+        const r = 35 + rng()*50;
+        const x = cx + Math.cos(ang)*r, y = cy + Math.sin(ang)*r;
+        if(x<200||x>WORLD_W-200||y<200||y>WORLD_H-200) continue;
+        let ok = true;
+        for(const u of used){ if(Math.hypot(u.x-x,u.y-y) < 50){ ok=false; break; } }
+        if(!ok) continue;
+        used.push({x,y});
+        return {x,y};
+      }
+    }
+    return null;
+  }
+  const starAmounts = [];
+  // 4 созвездия по 4–6 звёзд = 19 звёзд, остальные — одиночки
+  for(const c of clusterCenters){
+    for(let i=0;i<c.n;i++){
+      const p = inCluster(c.x, c.y, 1);
+      if(p) starAmounts.push({...p, amount: 1000 + Math.floor(Math.pow(rng(),1.45)*19000)});
+    }
+  }
+  let guard = 0;
+  while(starAmounts.length < 40 && guard++ < 400){
+    for(let att=0; att<80; att++){
+      const x = 250 + rng()*(WORLD_W-500);
+      const y = 250 + rng()*(WORLD_H-500);
+      let ok = true;
+      for(const u of used){ if(Math.hypot(u.x-x,u.y-y) < 70){ ok=false; break; } }
+      if(!ok) continue;
+      used.push({x,y});
+      starAmounts.push({x, y, amount: 1000 + Math.floor(Math.pow(rng(),1.45)*19000)});
+      break;
+    }
+  }
+  for(const s of starAmounts){
+    stars.push({id: nextId++, x: Math.round(s.x), y: Math.round(s.y), amount: s.amount, born: 0});
+  }
+  rebuildLinks();
+  detectConstellations();
+  constellations.forEach(c=>{ c.initial = true; });
+  save();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ФАКИ И UI
+   ══════════════════════════════════════════════════════════════ */
+const faqPanel = document.getElementById('faqPanel');
+document.getElementById('faqToggle').addEventListener('click', ()=> faqPanel.classList.add('open'));
+document.getElementById('faqClose').addEventListener('click', ()=> faqPanel.classList.remove('open'));
+
+/* Автолента каждые 20–40 с */
+function scheduleAutoFeed(){
+  const delay = 20000 + Math.random()*20000;
+  setTimeout(()=>{
+    const n = 4000 + Math.floor(Math.random()*1500);
+    pushFeed(`Зажглась звезда №${n}`);
+    scheduleAutoFeed();
+  }, delay);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   СТАРТ
+   ══════════════════════════════════════════════════════════════ */
+resize();
+const firstRun = !load();
+if(firstRun){
+  seedInitial();
+}
+seeding = false;
+updateCounter();
+pushFeed(`Зажглась звезда №${stars[Math.floor(Math.random()*stars.length)].id}`);
+if(firstRun && constellations.length){
+  pushFeed(`Сформировалось созвездие ${constellations[0].name}`, true);
+}
+
+// Начальный вид: центрируем на первой звёздной группе
+const c0 = constellations[0];
+if(c0){
+  const members = stars.filter(s => c0.members.includes(s.id));
+  if(members.length){
+    const ax = members.reduce((s,m)=>s+m.x,0)/members.length;
+    const ay = members.reduce((s,m)=>s+m.y,0)/members.length;
+    cam.x = cam.tx = ax; cam.y = cam.ty = ay;
+    cam.zoom = cam.tzoom = 0.75;
+    clampCamera(); cam.x=cam.tx; cam.y=cam.ty; cam.zoom=cam.tzoom;
+  }
+}else{
+  homeView();
+}
+
+updatePreview();
+scheduleAutoFeed();
+rafId = requestAnimationFrame(frame);
+
+/* Пауза рендера при скрытой вкладке */
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ if(rafId) cancelAnimationFrame(rafId); rafId = null; }
+  else if(!rafId){ t0 = performance.now() - t0; rafId = requestAnimationFrame(frame); }
+});
+</script>
+</body>
+</html>
