@@ -1224,7 +1224,7 @@ function seedInitial(){
     }
   }
   let guard = 0;
-  while(starAmounts.length < 40 && guard++ < 400){
+  while(starAmounts.length < 67 && guard++ < 600){
     for(let att=0; att<80; att++){
       const x = 250 + rng()*(WORLD_W-500);
       const y = 250 + rng()*(WORLD_H-500);
@@ -1251,16 +1251,6 @@ function seedInitial(){
 const faqPanel = document.getElementById('faqPanel');
 document.getElementById('faqToggle').addEventListener('click', ()=> faqPanel.classList.add('open'));
 document.getElementById('faqClose').addEventListener('click', ()=> faqPanel.classList.remove('open'));
-
-/* Автолента каждые 20–40 с */
-function scheduleAutoFeed(){
-  const delay = 20000 + Math.random()*20000;
-  setTimeout(()=>{
-    const n = 4000 + Math.floor(Math.random()*1500);
-    pushFeed(`Зажглась звезда №${n}`);
-    scheduleAutoFeed();
-  }, delay);
-}
 
 /* ══════════════════════════════════════════════════════════════
    СТАРТ
@@ -1293,7 +1283,6 @@ if(c0){
 }
 
 updatePreview();
-scheduleAutoFeed();
 
 const searchStarInput = document.getElementById('searchStarInput');
 const searchStarBtn = document.getElementById('searchStarBtn');
