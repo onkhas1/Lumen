@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Lumen — Light your own star.</title>
+<meta name="description" content="Интерактивное ночное небо Lumen: зажгите свою звезду, оставьте подпись и соединяйтесь в созвездия.">
+<meta name="theme-color" content="#0b101b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lumen — Light your own star.">
+<meta property="og:description" content="Интерактивное ночное небо: зажгите свою звезду, оставьте подпись и найдите её по прямой ссылке.">
+<meta property="og:url" content="https://onkhas1.github.io/Lumen/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
@@ -69,6 +75,9 @@ header{position:fixed;top:0;left:50%;transform:translateX(-50%);text-align:cente
 .input-wrap input:focus{border-color:var(--accent2)}
 .input-wrap input.err{border-color:oklch(60% 0.18 25)}
 .currency{position:absolute;right:11px;color:var(--muted);font-size:14px;pointer-events:none}
+.note-input{width:100%;margin-top:8px;padding:8px 11px;background:var(--raised);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--bright);font-family:var(--ff-body);font-size:12px;outline:none;transition:border-color 0.15s}
+.note-input:focus{border-color:var(--accent2)}
+.note-input::placeholder{color:var(--muted)}
 .error-msg{font-size:11px;color:oklch(62% 0.18 25);min-height:16px;margin-top:4px}
 .preview-row{display:flex;align-items:center;gap:12px;margin:12px 0}
 #previewCanvas{border-radius:50%;background:transparent;flex-shrink:0}
@@ -100,9 +109,19 @@ header{position:fixed;top:0;left:50%;transform:translateX(-50%);text-align:cente
 #cancelBtn{background:transparent;border:1px solid var(--border);color:var(--text)}
 #cancelBtn:hover{background:var(--raised)}
 
+/* ── STAR SEARCH ────────────────────────────────────────────── */
+.star-search{position:fixed;top:16px;right:16px;z-index:20;display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:3px 4px 3px 10px;box-shadow:var(--shadow)}
+.star-search input{width:76px;background:transparent;border:none;color:var(--bright);font-family:var(--ff-body);font-size:12px;outline:none;-moz-appearance:textfield}
+.star-search input::-webkit-outer-spin-button,.star-search input::-webkit-inner-spin-button{-webkit-appearance:none}
+.star-search input::placeholder{color:var(--muted)}
+.star-search button{padding:4px 9px;background:var(--raised);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;cursor:pointer;transition:background 0.15s,color 0.15s}
+.star-search button:hover{background:var(--accent2);color:oklch(97% 0.01 245);border-color:var(--accent2)}
+
 /* ── TOAST ──────────────────────────────────────────────────── */
-.toast{position:fixed;top:88px;left:50%;transform:translateX(-50%);z-index:50;padding:10px 24px;background:var(--surface);border:1px solid var(--accent2);border-radius:var(--r-md);font-family:var(--ff-head);font-size:16px;color:var(--accent);letter-spacing:0.04em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.3s}
-.toast.show{opacity:1}
+.toast{position:fixed;top:88px;left:50%;transform:translateX(-50%);z-index:50;padding:10px 18px;background:var(--surface);border:1px solid var(--accent2);border-radius:var(--r-md);font-family:var(--ff-head);font-size:16px;color:var(--accent);letter-spacing:0.04em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.3s;display:flex;align-items:center;gap:12px}
+.toast.show{opacity:1;pointer-events:auto}
+.toast-btn{padding:4px 10px;background:var(--raised);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-family:var(--ff-body);font-size:11px;cursor:pointer;transition:background 0.15s,color 0.15s}
+.toast-btn:hover{background:var(--accent2);color:oklch(97% 0.01 245);border-color:var(--accent2)}
 
 /* ── TOOLTIP ────────────────────────────────────────────────── */
 .tooltip{position:fixed;z-index:30;padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);font-size:12px;color:var(--text);pointer-events:none;opacity:0;transition:opacity 0.15s;line-height:1.5;white-space:nowrap;box-shadow:var(--shadow)}
@@ -139,13 +158,19 @@ details p{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.7}
   .left-panel{top:80px;left:12px;bottom:auto;width:auto;max-width:56vw}
   .feed{max-height:78px}
   .zoom-controls{top:96px;right:12px;left:auto;bottom:auto;transform:none}
-  .demo-badge{top:12px;right:12px;font-size:10px;padding:3px 9px}
+  .star-search{top:12px;right:12px}
+  .star-search input{width:56px}
   .faq-toggle{padding:6px 20px 8px;border-radius:var(--r-md) var(--r-md) 0 0}
 }
 </style>
 </head>
 <body>
 <canvas id="sky"></canvas>
+
+<div class="star-search">
+  <input type="number" id="searchStarInput" placeholder="№ звезды" min="1" step="1" aria-label="Найти звезду по номеру">
+  <button id="searchStarBtn" type="button">Найти</button>
+</div>
 
 <header>
   <h1 class="logo" aria-label="Lumen"><span style="--i:0">L</span><span style="--i:1">u</span><span style="--i:2">m</span><span style="--i:3">e</span><span style="--i:4">n</span></h1>
@@ -170,6 +195,7 @@ details p{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.7}
     <input type="number" id="amountInput" placeholder="Сумма" min="10" max="1000000" step="1" autocomplete="off">
     <span class="currency">₽</span>
   </div>
+  <input type="text" class="note-input" id="noteInput" placeholder="Подпись к звезде (необязательно)" maxlength="40" autocomplete="off">
   <div class="error-msg" id="errorMsg"></div>
   <div class="preview-row">
     <canvas id="previewCanvas" width="64" height="64"></canvas>
@@ -203,7 +229,7 @@ details p{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.7}
     <div class="faq-title">Часто задаваемые вопросы</div>
     <details>
       <summary>Что я покупаю?</summary>
-      <p>Вы зажигаете собственную звезду на нашем ночном небе. Это символическое приобретение — уникальная точка с вашим номером и классом, которая остаётся на карте навсегда. Звёзды близких людей соединяются в созвездия.</p>
+      <p>Вы зажигаете собственную звезду на нашем интерактивном ночном небе — это цифровой арт-объект и символическое приобретение. Уникальная точка с вашим номером, подписью и классом остаётся на карте, а звёзды рядом соединяются в созвездия.</p>
     </details>
     <details>
       <summary>Сколько стоит звезда?</summary>
@@ -297,7 +323,7 @@ function load(){
     if(!raw) return false;
     const d = JSON.parse(raw);
     if(!d || !Array.isArray(d.stars) || d.stars.length === 0) return false;
-    stars = d.stars.map(s => ({id:s.id, x:s.x, y:s.y, amount:s.amount, born:0}));
+    stars = d.stars.map(s => ({id:s.id, x:s.x, y:s.y, amount:s.amount, note:s.note || '', born:0}));
     constellations = d.constellations || [];
     nextId = d.nextId || (Math.max(...stars.map(s=>s.id)) + 1);
     return true;
@@ -701,7 +727,9 @@ const tooltip = document.getElementById('tooltip');
 function showTooltip(st, sx, sy){
   const p = starParams(st.amount);
   const c = constellations.find(cc => cc.members.includes(st.id));
-  let txt = `Звезда №${st.id} · ${p.cls.label} · ${st.amount.toLocaleString('ru-RU')} ₽`;
+  let txt = `Звезда №${st.id}`;
+  if(st.note) txt += ` «${st.note}»`;
+  txt += ` · ${p.cls.label} · ${st.amount.toLocaleString('ru-RU')} ₽`;
   if(c) txt += ` · созвездие ${c.name}`;
   tooltip.textContent = txt;
   tooltip.classList.add('show');
@@ -802,7 +830,7 @@ function endPointer(e, allowClick){
     if(allowClick && wasDragging && !moved){
       const st = hitTest(e.clientX, e.clientY);
       if(st){
-        flyTo(st.x, st.y, Math.max(cam.tzoom, 1.4));
+        focusStar(st, true);
         hideTooltip();
       }
     }
@@ -843,6 +871,7 @@ const amountInput = document.getElementById('amountInput');
 const errorMsg = document.getElementById('errorMsg');
 const previewClass = document.getElementById('previewClass');
 const buyBtn = document.getElementById('buyBtn');
+const noteInput = document.getElementById('noteInput');
 
 function drawPreview(amount){
   const dpr2 = window.devicePixelRatio || 1;
@@ -902,7 +931,7 @@ amountInput.addEventListener('keydown', e=>{ if(e.key === 'Enter' && !buyBtn.dis
 /* ══════════════════════════════════════════════════════════════
    ОПЛАТА (ITPay СБП QR)
    ══════════════════════════════════════════════════════════════ */
-function startPayment(amount){
+function startPayment(amount, note){
   return new Promise((resolve, reject)=>{
     const modal = document.getElementById('paymentModal');
     const text = document.getElementById('modalText');
@@ -951,7 +980,7 @@ function startPayment(amount){
         const res = await fetch(`${API_BASE}/api/payments`, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({amount})
+          body: JSON.stringify({amount, note: note || ''})
         });
         const data = await res.json();
         if(!res.ok) throw new Error(data.error || 'Не удалось создать платёж');
@@ -1070,18 +1099,60 @@ function updateCounter(){
 /* ══════════════════════════════════════════════════════════════
    ON PAYMENT SUCCESS
    ══════════════════════════════════════════════════════════════ */
-function onPaymentSuccess(amount, serverStar){
+let toastTimer = null;
+function showToast(message, starId){
+  const toast = document.getElementById('toast');
+  toast.textContent = '';
+  const span = document.createElement('span');
+  span.textContent = message;
+  toast.appendChild(span);
+  if(starId){
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-btn';
+    btn.textContent = 'Скопировать ссылку';
+    btn.addEventListener('click', ()=>{
+      const url = `${location.origin}${location.pathname}?star=${starId}`;
+      navigator.clipboard?.writeText(url).then(()=>{
+        btn.textContent = 'Скопировано';
+      }).catch(()=>{
+        btn.textContent = `#${starId}`;
+      });
+    });
+    toast.appendChild(btn);
+  }
+  toast.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toast.classList.remove('show'), starId ? 6500 : 3400);
+}
+
+function focusStar(st, withToast){
+  if(!st) return;
+  st.born = performance.now();
+  flyTo(st.x, st.y, Math.max(cam.tzoom, 1.6));
+  const nextUrl = `${location.pathname}?star=${st.id}`;
+  history.replaceState(null, '', nextUrl);
+  if(withToast){
+    const label = st.note ? `Звезда №${st.id} «${st.note}»` : `Звезда №${st.id}`;
+    showToast(label, st.id);
+  }
+}
+
+function onPaymentSuccess(amount, serverStar, note){
   let st;
+  const cleanNote = typeof note === 'string' ? note.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
   if(serverStar && serverStar.id){
     const existing = stars.find(s => s.id === serverStar.id);
     if(existing){
       st = existing;
+      if(cleanNote && !st.note) st.note = cleanNote;
     }else{
       st = {
         id: serverStar.id,
         x: Math.round(serverStar.x),
         y: Math.round(serverStar.y),
         amount: Math.round(serverStar.amount || amount),
+        note: serverStar.note || cleanNote,
         born: performance.now()
       };
       stars.push(st);
@@ -1093,23 +1164,23 @@ function onPaymentSuccess(amount, serverStar){
     }
   }else{
     st = addStar(amount);
+    if(cleanNote){ st.note = cleanNote; save(); }
   }
   pushFeed(`Зажглась звезда №${st.id}`);
-  flyTo(st.x, st.y, Math.max(cam.tzoom, 1.6));
-  const toast = document.getElementById('toast');
-  toast.textContent = `Ваша звезда №${st.id} зажглась`;
-  toast.classList.add('show');
-  setTimeout(()=>toast.classList.remove('show'), 3400);
+  focusStar(st, false);
+  showToast(`Ваша звезда №${st.id} зажглась`, st.id);
 }
 
 buyBtn.addEventListener('click', async ()=>{
   const a = parseInt(amountInput.value, 10);
   if(!(a >= 10 && a <= 1000000)) return;
+  const note = noteInput.value.replace(/\s+/g, ' ').trim().slice(0, 40);
   buyBtn.disabled = true;
   try{
-    const serverStar = await startPayment(a);
-    onPaymentSuccess(a, serverStar);
+    const serverStar = await startPayment(a, note);
+    onPaymentSuccess(a, serverStar, note);
     amountInput.value = '';
+    noteInput.value = '';
     updatePreview();
   }catch(err){ /* отмена — сумма остаётся в поле */ }
   finally{ updatePreview(); }
@@ -1224,13 +1295,37 @@ if(c0){
 updatePreview();
 scheduleAutoFeed();
 
+const searchStarInput = document.getElementById('searchStarInput');
+const searchStarBtn = document.getElementById('searchStarBtn');
+function handleStarSearch(){
+  const id = parseInt(searchStarInput.value, 10);
+  if(!(id > 0)) return;
+  const st = stars.find(s => s.id === id);
+  if(st){
+    focusStar(st, true);
+  }else{
+    showToast(`Звезда №${id} пока не найдена`);
+  }
+}
+searchStarBtn.addEventListener('click', handleStarSearch);
+searchStarInput.addEventListener('keydown', e=>{ if(e.key === 'Enter') handleStarSearch(); });
+
+function focusFromQuery(){
+  const starParam = parseInt(new URLSearchParams(location.search).get('star'), 10);
+  if(starParam > 0){
+    const st = stars.find(s => s.id === starParam);
+    if(st) focusStar(st, true);
+  }
+}
+focusFromQuery();
+
 async function syncStarsFromServer(){
   try{
     const res = await fetch(`${API_BASE}/api/stars`, {cache: 'no-store'});
     if(!res.ok) return;
     const data = await res.json();
     if(!data || !Array.isArray(data.stars) || data.stars.length === 0) return;
-    stars = data.stars.map(s => ({id:s.id, x:s.x, y:s.y, amount:s.amount, born:0}));
+    stars = data.stars.map(s => ({id:s.id, x:s.x, y:s.y, amount:s.amount, note:s.note || '', born:0}));
     nextId = data.nextId || (Math.max(...stars.map(s=>s.id)) + 1);
     constellations = [];
     seeding = true;
@@ -1240,6 +1335,7 @@ async function syncStarsFromServer(){
     seeding = false;
     save();
     updateCounter();
+    focusFromQuery();
   }catch(_e){/* сервер пока не запущен — работаем с локальным небом */}
 }
 syncStarsFromServer();
