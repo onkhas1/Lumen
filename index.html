@@ -86,11 +86,17 @@ header{position:fixed;top:0;left:50%;transform:translateX(-50%);text-align:cente
 @keyframes modalIn{from{opacity:0;transform:translateY(12px) scale(0.97)}to{opacity:1;transform:none}}
 .modal-demo-tag{display:inline-block;padding:3px 10px;background:var(--raised);border:1px solid var(--border);border-radius:var(--r-sm);font-size:11px;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:16px}
 .modal h2{font-family:var(--ff-head);font-weight:400;font-size:22px;color:var(--bright);margin-bottom:8px}
-.modal p{color:var(--muted);font-size:14px;margin-bottom:24px;line-height:1.6}
+.modal p{color:var(--muted);font-size:14px;margin-bottom:18px;line-height:1.6}
+.qr-box{width:208px;height:208px;margin:0 auto 14px;padding:10px;background:#fff;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center}
+.qr-box[hidden]{display:none}
+.qr-box img{width:100%;height:100%;object-fit:contain;display:block}
+.qr-status{font-size:12px;color:var(--accent);text-align:center;min-height:18px;margin-bottom:16px}
+.qr-status.err{color:oklch(62% 0.18 25)}
 .modal-btns{display:flex;gap:10px}
-.modal-btns button{flex:1;padding:11px;border-radius:var(--r-sm);font-family:var(--ff-body);font-size:14px;font-weight:500;cursor:pointer;transition:background 0.15s}
-#confirmBtn{background:var(--accent2);border:none;color:oklch(97% 0.01 245)}
-#confirmBtn:hover{background:var(--accent)}
+.modal-btns button,.modal-btns a{flex:1;padding:11px;border-radius:var(--r-sm);font-family:var(--ff-body);font-size:14px;font-weight:500;cursor:pointer;transition:background 0.15s;text-align:center;text-decoration:none}
+.pay-link-btn{background:var(--accent2);border:none;color:oklch(97% 0.01 245)}
+.pay-link-btn:hover{background:var(--accent)}
+.pay-link-btn[hidden]{display:none}
 #cancelBtn{background:transparent;border:1px solid var(--border);color:var(--text)}
 #cancelBtn:hover{background:var(--raised)}
 
@@ -140,7 +146,6 @@ details p{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.7}
 </head>
 <body>
 <canvas id="sky"></canvas>
-<div class="demo-badge">Демо-режим</div>
 
 <header>
   <h1 class="logo" aria-label="Lumen"><span style="--i:0">L</span><span style="--i:1">u</span><span style="--i:2">m</span><span style="--i:3">e</span><span style="--i:4">n</span></h1>
@@ -175,11 +180,14 @@ details p{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.7}
 
 <div class="modal-overlay" id="paymentModal">
   <div class="modal">
-    <span class="modal-demo-tag">Демо-режим</span>
-    <h2>Здесь будет форма оплаты</h2>
-    <p id="modalText">Загрузка…</p>
+    <h2>Оплата по СБП</h2>
+    <p id="modalText">Создаём QR-код…</p>
+    <div class="qr-box" id="qrBox" hidden>
+      <img id="qrImage" alt="QR-код для оплаты по СБП">
+    </div>
+    <div class="qr-status" id="qrStatus"></div>
     <div class="modal-btns">
-      <button id="confirmBtn">Продолжить (демо)</button>
+      <a class="pay-link-btn" id="payLinkBtn" href="#" target="_blank" rel="noopener" hidden>Открыть в банке</a>
       <button id="cancelBtn">Отмена</button>
     </div>
   </div>
@@ -225,6 +233,7 @@ const LINK_DIST = 150, LINK_MAX = 2;
 const SPAWN_CLUSTER_PROB = 0.6, SPAWN_CLUSTER_RADIUS = 120;
 const CONSTELLATION_NAMES = ['Маяка','Лисы','Фонаря','Кота','Якоря','Ключа','Корабля','Совы','Волны','Моста'];
 const STORAGE_KEY = 'lumen_sky_v1';
+const API_BASE = 'https://vnxt-o716-l64o.gw-1a.dockhost.net';
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -891,27 +900,101 @@ amountInput.addEventListener('input', updatePreview);
 amountInput.addEventListener('keydown', e=>{ if(e.key === 'Enter' && !buyBtn.disabled) buyBtn.click(); });
 
 /* ══════════════════════════════════════════════════════════════
-   ОПЛАТА
+   ОПЛАТА (ITPay СБП QR)
    ══════════════════════════════════════════════════════════════ */
-/* здесь подключается реальная форма оплаты */
 function startPayment(amount){
   return new Promise((resolve, reject)=>{
     const modal = document.getElementById('paymentModal');
     const text = document.getElementById('modalText');
-    const confirmBtn = document.getElementById('confirmBtn');
+    const qrBox = document.getElementById('qrBox');
+    const qrImage = document.getElementById('qrImage');
+    const qrStatus = document.getElementById('qrStatus');
+    const payLinkBtn = document.getElementById('payLinkBtn');
     const cancelBtn = document.getElementById('cancelBtn');
-    text.textContent = `Сумма: ${amount.toLocaleString('ru-RU')} ₽. Реальная оплата не подключена — это тестовый макет.`;
+
+    let closed = false;
+    let pollTimer = null;
+
+    qrBox.hidden = true;
+    qrImage.removeAttribute('src');
+    payLinkBtn.hidden = true;
+    payLinkBtn.href = '#';
+    qrStatus.classList.remove('err');
+    qrStatus.textContent = '';
+    text.textContent = `Сумма: ${amount.toLocaleString('ru-RU')} ₽. Создаём QR-код для оплаты по СБП…`;
     modal.classList.add('open');
 
     function cleanup(){
+      closed = true;
+      if(pollTimer){ clearTimeout(pollTimer); pollTimer = null; }
       modal.classList.remove('open');
-      confirmBtn.removeEventListener('click', onConfirm);
       cancelBtn.removeEventListener('click', onCancel);
+      modal.removeEventListener('click', onOverlayClick);
+      document.removeEventListener('keydown', onKeyDown);
     }
-    function onConfirm(){ cleanup(); resolve(); }
-    function onCancel(){ cleanup(); reject(new Error('cancelled')); }
-    confirmBtn.addEventListener('click', onConfirm);
+    function onCancel(){
+      cleanup();
+      reject(new Error('cancelled'));
+    }
+    function onOverlayClick(e){
+      if(e.target === modal) onCancel();
+    }
+    function onKeyDown(e){
+      if(e.key === 'Escape') onCancel();
+    }
     cancelBtn.addEventListener('click', onCancel);
+    modal.addEventListener('click', onOverlayClick);
+    document.addEventListener('keydown', onKeyDown);
+
+    (async ()=>{
+      try{
+        const res = await fetch(`${API_BASE}/api/payments`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({amount})
+        });
+        const data = await res.json();
+        if(!res.ok) throw new Error(data.error || 'Не удалось создать платёж');
+        if(closed) return;
+
+        text.textContent = `Отсканируйте QR-код в приложении банка для оплаты ${amount.toLocaleString('ru-RU')} ₽.`;
+        if(data.qrImage){
+          qrImage.src = data.qrImage;
+          qrBox.hidden = false;
+        }
+        if(data.qrUrl){
+          payLinkBtn.href = data.qrUrl;
+          payLinkBtn.hidden = false;
+        }
+        qrStatus.textContent = 'Ожидание оплаты…';
+
+        async function poll(){
+          if(closed) return;
+          try{
+            const r = await fetch(`${API_BASE}/api/payments/${encodeURIComponent(data.paymentId)}`);
+            const st = await r.json();
+            if(closed) return;
+            if(st.status === 'paid' || st.status === 'completed'){
+              cleanup();
+              resolve(st.star || null);
+              return;
+            }
+            if(st.status === 'cancelled' || st.status === 'rejected' || st.status === 'error'){
+              qrStatus.classList.add('err');
+              qrStatus.textContent = 'Платёж отменён или отклонён банком.';
+              return;
+            }
+          }catch(_e){/* повторим на следующем тике */}
+          pollTimer = setTimeout(poll, 2500);
+        }
+        pollTimer = setTimeout(poll, 2500);
+      }catch(err){
+        if(closed) return;
+        text.textContent = `Не удалось создать счёт на ${amount.toLocaleString('ru-RU')} ₽.`;
+        qrStatus.classList.add('err');
+        qrStatus.textContent = err.message || 'Сервер оплаты недоступен';
+      }
+    })();
   });
 }
 
@@ -987,8 +1070,30 @@ function updateCounter(){
 /* ══════════════════════════════════════════════════════════════
    ON PAYMENT SUCCESS
    ══════════════════════════════════════════════════════════════ */
-function onPaymentSuccess(amount){
-  const st = addStar(amount);
+function onPaymentSuccess(amount, serverStar){
+  let st;
+  if(serverStar && serverStar.id){
+    const existing = stars.find(s => s.id === serverStar.id);
+    if(existing){
+      st = existing;
+    }else{
+      st = {
+        id: serverStar.id,
+        x: Math.round(serverStar.x),
+        y: Math.round(serverStar.y),
+        amount: Math.round(serverStar.amount || amount),
+        born: performance.now()
+      };
+      stars.push(st);
+      nextId = Math.max(nextId, st.id + 1);
+      rebuildLinks();
+      detectConstellations();
+      save();
+      updateCounter();
+    }
+  }else{
+    st = addStar(amount);
+  }
   pushFeed(`Зажглась звезда №${st.id}`);
   flyTo(st.x, st.y, Math.max(cam.tzoom, 1.6));
   const toast = document.getElementById('toast');
@@ -1002,8 +1107,8 @@ buyBtn.addEventListener('click', async ()=>{
   if(!(a >= 10 && a <= 1000000)) return;
   buyBtn.disabled = true;
   try{
-    await startPayment(a);          // ← здесь подключается реальная форма оплаты
-    onPaymentSuccess(a);
+    const serverStar = await startPayment(a);
+    onPaymentSuccess(a, serverStar);
     amountInput.value = '';
     updatePreview();
   }catch(err){ /* отмена — сумма остаётся в поле */ }
@@ -1118,6 +1223,26 @@ if(c0){
 
 updatePreview();
 scheduleAutoFeed();
+
+async function syncStarsFromServer(){
+  try{
+    const res = await fetch(`${API_BASE}/api/stars`, {cache: 'no-store'});
+    if(!res.ok) return;
+    const data = await res.json();
+    if(!data || !Array.isArray(data.stars) || data.stars.length === 0) return;
+    stars = data.stars.map(s => ({id:s.id, x:s.x, y:s.y, amount:s.amount, born:0}));
+    nextId = data.nextId || (Math.max(...stars.map(s=>s.id)) + 1);
+    constellations = [];
+    seeding = true;
+    rebuildLinks();
+    detectConstellations();
+    constellations.forEach(c=>{ c.initial = true; });
+    seeding = false;
+    save();
+    updateCounter();
+  }catch(_e){/* сервер пока не запущен — работаем с локальным небом */}
+}
+syncStarsFromServer();
 rafId = requestAnimationFrame(frame);
 
 /* Пауза рендера при скрытой вкладке */
